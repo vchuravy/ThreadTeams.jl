@@ -30,7 +30,7 @@ end
     @testset "construction" begin
         @test PS() === PS(busy = :tasks)
         @test PS(busy = :serial) !== PS()
-        @test GPS(chunksize = 3, busy = :serial).chunksize == 3
+        @test GPS(chunksize = 3, busy = :serial).chunking_args.size == 3
         @test_throws ArgumentError PS(busy = :wait)
         @test_throws ArgumentError GPS(busy = :spawn)
         @test occursin("When busy: tasks", sprint(show, MIME"text/plain"(), PS()))
