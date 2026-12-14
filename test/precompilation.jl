@@ -110,6 +110,9 @@ worlds_ok(jobs, w) = all(job isa ThreadTeams.JobClosure && job.world == w for jo
             const greedy = ThreadTeams.GreedySchedule()
             fill_index!(x) = ThreadTeams.run_chunks(i -> (x[i] = Float64(i); nothing), length(x), greedy)
             sum_squares(x) = ThreadTeams.run_fold(i -> abs2(x[i]), +, length(x), greedy)
+            # A loop that is precompiled with a statement only (never run by the tests)
+            set_ones!(x) = ThreadTeams.foreach_chunk(i -> (x[i] = 1.0; nothing), length(x), length(x))
+            precompile(set_ones!, (Vector{Float64},))
             # Precompile workload (loops run serially during precompilation)
             let x = zeros(8)
                 fill_index!(x)
@@ -137,6 +140,20 @@ worlds_ok(jobs, w) = all(job isa ThreadTeams.JobClosure && job.world == w for jo
             Fs = cached_types()
             println("caches=", length(Fs))
             println("closures_before=", closures(Fs))
+            # The precompiled code of the package's loops is still valid after loading
+            # (issue #82: the closure's edge invalidated it on Julia ≥ 1.12)
+            function loops_valid()
+                n = 0
+                for f in (TTPrecompileTest.fill_index!, TTPrecompileTest.sum_squares, TTPrecompileTest.set_ones!)
+                    for mi in Base.specializations(only(methods(f)))
+                        isdefined(mi, :cache) || return false
+                        mi.cache.max_world == typemax(UInt) || return false
+                        n += 1
+                    end
+                end
+                return n == 3
+            end
+            println("loops_valid=", loops_valid())
             x = zeros(64)
             TTPrecompileTest.fill_index!(x)
             println("result_ok=", x == 1:64 && TTPrecompileTest.sum_squares(x) == sum(abs2, 1:64))
@@ -147,6 +164,7 @@ worlds_ok(jobs, w) = all(job isa ThreadTeams.JobClosure && job.world == w for jo
         @test isdir(cache) && !isempty(readdir(cache))
         @test parse(Int, v["caches"]) >= 2   # the workload's `run_chunks` and `run_fold`
         @test v["closures_before"] == "0"
+        @test v["loops_valid"] == "true"
         @test v["result_ok"] == "true"
         @test v["closures_after"] == (NW > 1 ? "2" : "0")
     end
