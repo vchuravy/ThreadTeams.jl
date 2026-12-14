@@ -68,9 +68,17 @@ end
         @test Enzyme.gradient(Reverse, ad_stencil, x)[1] ≈
             Enzyme.gradient(Reverse, ad_stencil_serial, x)[1]
         @test Enzyme.gradient(Reverse, ad_constant_scalar, x)[1] ≈ 4x
-        dx, da = Enzyme.gradient(Reverse, ad_nested, x, a)
-        @test dx ≈ fill(10a, length(x))
-        @test da ≈ 10sum(x)
+        # Julia 1.13.0 to 1.13.5: LLVM 20's GVN replaces an `!invariant.group` load through
+        # a constant pointer with a load of another function, and the process then crashes
+        # in ADCE while Enzyme compiles the nested loop (EnzymeAD/Enzyme.jl#4153; fixed by
+        # llvm/llvm-project#223456, in Julia 1.13.6 with JuliaLang/julia#65540)
+        if v"1.13-" <= VERSION < v"1.13.6"
+            @test_skip Enzyme.gradient(Reverse, ad_nested, x, a)
+        else
+            dx, da = Enzyme.gradient(Reverse, ad_nested, x, a)
+            @test dx ≈ fill(10a, length(x))
+            @test da ≈ 10sum(x)
+        end
     end
     @testset "reductions" begin
         @test Enzyme.gradient(Reverse, ad_reduction, x)[1] ≈ 2x
