@@ -164,7 +164,9 @@ worlds_ok(jobs, w) = all(job isa ThreadTeams.JobClosure && job.world == w for jo
         @test isdir(cache) && !isempty(readdir(cache))
         @test parse(Int, v["caches"]) >= 2   # the workload's `run_chunks` and `run_fold`
         @test v["closures_before"] == "0"
-        @test v["loops_valid"] == "true"
+        # Under coverage (`Pkg.test(coverage = true)`, as in CI) the package's code is not
+        # loaded from its package image, so there is no precompiled code to keep valid
+        @test v["loops_valid"] == "true" skip = Base.JLOptions().code_coverage != 0
         @test v["result_ok"] == "true"
         @test v["closures_after"] == (NW > 1 ? "2" : "0")
     end
