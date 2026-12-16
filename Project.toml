@@ -1,7 +1,7 @@
 name = "ThreadTeams"
 uuid = "100744f9-5cbb-42a9-938e-f15a20f71997"
 authors = ["Valentin Churavy <v.churavy@gmail.com>"]
-version = "2.0.0"
+version = "2.0.1"
 
 [deps]
 ScopedValues = "7e506255-f358-4e82-b7e4-beb19740aa63"
