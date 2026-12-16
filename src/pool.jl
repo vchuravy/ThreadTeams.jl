@@ -944,9 +944,15 @@ end
 # call). The return type can be given on Julia ≥ 1.12 only; on 1.10 and 1.11 it is the
 # inferred one, `Union{}` for a chunk function that always throws (then not a
 # `JobClosure`, see `run_job`).
+#
+# On Julia ≥ 1.12 the expression is written out with `allow_partial = false` (`@opaque`
+# passes `true`): inference then does not infer the body while inferring this function,
+# and records no edge to the closure's method. That edge fails verification when a package
+# image is loaded (the method is in no method table, and the edge is looked up like a
+# call), which invalidates every precompiled caller of a loop (issue #82).
 @static if VERSION >= v"1.12"
-    @noinline function new_job_closure(slot::Slot{F}, wslots::Vector{Slot{F}}) where {F}
-        return Base.Experimental.@opaque Base.inferencebarrier(Tuple{Int, Int}) -> Nothing (k, chunk) -> run_job_closure(slot, wslots, k, chunk)
+    @eval @noinline function new_job_closure(slot::Slot{F}, wslots::Vector{Slot{F}}) where {F}
+        return $(Expr(:opaque_closure, :(Base.inferencebarrier(Tuple{Int, Int})), :Nothing, :Nothing, false, :((k, chunk) -> run_job_closure(slot, wslots, k, chunk))))
     end
 else
     @noinline function new_job_closure(slot::Slot{F}, wslots::Vector{Slot{F}}) where {F}
