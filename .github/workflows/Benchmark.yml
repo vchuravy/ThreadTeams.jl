@@ -4,21 +4,19 @@ name: Benchmark
 # numbers from GitHub's runners are noisy and far from the ones in the documentation
 # (few, shared cores); only the ratio between the two revisions means something.
 on:
-  pull_request_target:
+  pull_request:
     branches:
       - main
 permissions:
   pull-requests: write
 concurrency:
-  # One group per pull request: for `pull_request_target`, `github.ref` is the base branch,
-  # which would put all pull requests in one group and cancel each other's runs
+  # One group per pull request
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   benchmark:
-    # `pull_request_target` runs with a token that can write to pull requests, and the job
-    # executes the benchmark file of the pull request: only for pull requests from people
-    # with write access to the repository (others can be benchmarked locally)
+    # The job executes the benchmark file of the pull request: only for pull requests from
+    # people with write access to the repository (others can be benchmarked locally)
     if: contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 60
